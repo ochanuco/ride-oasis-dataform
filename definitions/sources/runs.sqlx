@@ -1,0 +1,6 @@
+config {
+  type: "declaration",
+  schema: "stores_ops",
+  name: "runs",
+  description: "run とチェーンごとの開始時刻と shard 数"
+}

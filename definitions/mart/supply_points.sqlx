@@ -1,0 +1,74 @@
+config {
+  type: "table",
+  schema: "supply_points_mart",
+  name: "supply_points",
+  description: "配布 Worker が読む補給地点。完全な回だけを観測として数え、閉店を検知した店舗も 3 か月は closed として残す",
+  assertions: {
+    uniqueKey: ["supply_point_id"],
+    nonNull: ["lat", "lng", "name"],
+    rowConditions: ["status in ('open', 'closed')"]
+  }
+}
+
+with observations as (
+  select
+    s.chain,
+    s.store_id,
+    s.name,
+    s.address,
+    s.detail_url,
+    s.lat,
+    s.lng,
+    c.started_at
+  from ${ref("stores_all")} as s
+  join ${ref("complete_runs")} as c
+    on s.run_id = c.run_id and s.chain = c.chain
+),
+
+seen as (
+  select chain, store_id, min(started_at) as first_seen_at, max(started_at) as last_seen_at
+  from observations
+  group by chain, store_id
+),
+
+latest as (
+  select chain, store_id, name, address, detail_url, lat, lng
+  from observations
+  qualify row_number() over (partition by chain, store_id order by started_at desc) = 1
+),
+
+-- last_seen_at より後の最初の完全な回で見つからなければ、その回が閉店の検知
+closed as (
+  select s.chain, s.store_id, min(c.started_at) as closed_detected_at
+  from seen as s
+  join ${ref("complete_runs")} as c
+    on c.chain = s.chain and c.started_at > s.last_seen_at
+  group by s.chain, s.store_id
+),
+
+merged as (
+  select
+    concat(l.chain, ":", l.store_id) as supply_point_id,
+    l.chain,
+    l.store_id,
+    l.name,
+    l.address,
+    l.detail_url,
+    l.lat,
+    l.lng,
+    if(c.closed_detected_at is null, "open", "closed") as status,
+    s.first_seen_at,
+    s.last_seen_at,
+    c.closed_detected_at
+  from latest as l
+  join seen as s using (chain, store_id)
+  left join closed as c using (chain, store_id)
+)
+
+select
+  *,
+  -- 配布 Worker がこの値の変化で更新を検知する。同じ文の中なので全行で同じ値になる
+  format_timestamp("%Y%m%dT%H%M%SZ", current_timestamp()) as mart_version
+from merged
+where closed_detected_at is null
+  or closed_detected_at >= timestamp(date_sub(current_date("Asia/Tokyo"), interval 3 month), "Asia/Tokyo")

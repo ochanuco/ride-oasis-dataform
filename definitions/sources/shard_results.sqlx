@@ -1,0 +1,6 @@
+config {
+  type: "declaration",
+  schema: "stores_ops",
+  name: "shard_results",
+  description: "shard ごとの処理結果。再試行で同じ shard の行が複数入る"
+}

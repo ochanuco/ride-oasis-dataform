@@ -1,0 +1,36 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "complete_runs",
+  description: "expected_shards 個の shard がすべて succeeded になった (run_id, chain)。閉店の判定に使えるのはこの回だけ"
+}
+
+with latest_runs as (
+  select run_id, chain, started_at, expected_shards
+  from ${ref("stores_ops", "runs")}
+  qualify row_number() over (partition by run_id, chain order by started_at desc) = 1
+),
+
+-- 再試行があるので、shard ごとに最後の結果だけを見る
+latest_shards as (
+  select run_id, chain, shard_key, status
+  from ${ref("stores_ops", "shard_results")}
+  qualify row_number() over (partition by run_id, chain, shard_key order by finished_at desc) = 1
+),
+
+succeeded as (
+  select run_id, chain, count(*) as succeeded_shards
+  from latest_shards
+  where status = "succeeded"
+  group by run_id, chain
+)
+
+select
+  r.run_id,
+  r.chain,
+  r.started_at
+from latest_runs as r
+join succeeded as s using (run_id, chain)
+-- expected_shards が 0 の回は何も取れていないので完全な回にしない
+where r.expected_shards > 0
+  and s.succeeded_shards = r.expected_shards
