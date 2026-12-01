@@ -1,0 +1,29 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_ministop",
+  description: "ミニストップの店舗を型付けしたもの。ブランドはミニストップと MINI SOF で、営業中の店舗を (run_id, store_id) ごとに 1 行にする"
+}
+
+-- 店舗ページの URL は store_id (storeCode) から組める
+select
+  store_id,
+  json_value(payload_json, "$.nameKanji") as name,
+  json_value(payload_json, "$.address") as address,
+  safe_cast(json_value(payload_json, "$.latitude") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.longitude") as float64) as lng,
+  concat("https://map.ministop.co.jp/detail/", store_id, "/") as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "ministop"
+  -- 同じ地図に載る cisca は、補給地点として扱わない
+  and json_value(payload_json, "$.brand.name") in ("ミニストップ", "MINI SOF")
+  -- 取得元で閉業や未開店と分かる店舗は除き、mart で閉店として扱わせる
+  and json_value(payload_json, "$.openStatus") = "IS_ALREADY_OPEN"
+  and not exists (
+    select 1
+    from unnest(json_query_array(payload_json, "$.checkBoxLabel.checkBoxLabel.items")) as item
+    where json_value(item, "$.label") = "閉業" and json_value(item, "$.checked") = "true"
+  )
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1
