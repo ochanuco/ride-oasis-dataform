@@ -1,0 +1,6 @@
+config {
+  type: "declaration",
+  schema: "stores_raw",
+  name: "store_snapshots",
+  description: "Collector が書く店舗の生データ。全チェーン共通で追記のみ"
+}

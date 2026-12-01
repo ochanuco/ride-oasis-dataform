@@ -1,0 +1,6 @@
+dataformCoreVersion: 3.0.46
+defaultProject: ochanuco
+defaultLocation: asia-northeast1
+defaultDataset: supply_points_stg
+# Dataform の SA が書けるのは stg と mart だけなので、assertion は stg に置く
+defaultAssertionDataset: supply_points_stg

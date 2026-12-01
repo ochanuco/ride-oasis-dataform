@@ -1,0 +1,8 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_all",
+  description: "チェーンごとの stg を束ねたもの。チェーンを足すときは stg を 1 つ作り、ここに UNION ALL を 1 行足す"
+}
+
+select "daily-yamazaki" as chain, * from ${ref("stores_daily_yamazaki")}
