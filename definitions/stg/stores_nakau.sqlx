@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_nakau",
+  description: "なか卯の店舗を型付けしたもの。(run_id, store_id) ごとに 1 行"
+}
+
+-- link には店舗ページのサイト内パスが入っている。住所は収集時に一覧 HTML から payload に足してある
+select
+  store_id,
+  json_value(payload_json, "$.name") as name,
+  json_value(payload_json, "$.address") as address,
+  safe_cast(json_value(payload_json, "$.lat") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.lng") as float64) as lng,
+  concat("https://maps.nakau.co.jp", json_value(payload_json, "$.link")) as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "nakau"
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1

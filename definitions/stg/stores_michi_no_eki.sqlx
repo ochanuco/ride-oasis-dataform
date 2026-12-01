@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_michi_no_eki",
+  description: "道の駅を型付けしたもの。(run_id, store_id) ごとに 1 行"
+}
+
+-- 住所は駅ごとの詳細ページにしかなく、収集では取らないので null にする
+select
+  store_id,
+  json_value(payload_json, "$.name") as name,
+  cast(null as string) as address,
+  safe_cast(json_value(payload_json, "$.lat") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.lng") as float64) as lng,
+  concat("https://www.michi-no-eki.jp/stations/views/", store_id) as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "michi-no-eki"
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1

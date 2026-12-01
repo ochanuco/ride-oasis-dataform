@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_familymart",
+  description: "ファミリーマートの店舗を型付けしたもの。(run_id, store_id) ごとに 1 行"
+}
+
+-- 店舗ページの URL は store_id (key) から組める
+select
+  store_id,
+  json_value(payload_json, "$.name") as name,
+  json_value(payload_json, "$.address") as address,
+  safe_cast(json_value(payload_json, "$.latitude") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.longitude") as float64) as lng,
+  concat("https://store.family.co.jp/points/", store_id) as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "familymart"
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1
