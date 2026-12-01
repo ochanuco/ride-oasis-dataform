@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  compile:
+  check:
+    # main の ruleset が必須にする check 名（ci / check）に合わせる
+    name: ci / check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
