@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_seven_eleven",
+  description: "セブン-イレブンの店舗を型付けしたもの。(run_id, store_id) ごとに 1 行"
+}
+
+-- 詳細ページの URL は store_id (kyo_id) から組める。旧クローラと同じ形式
+select
+  store_id,
+  json_value(payload_json, "$.name") as name,
+  json_value(payload_json, "$.addr_1") as address,
+  safe_cast(json_value(payload_json, "$.lat_en") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.lon_en") as float64) as lng,
+  concat("https://seven-eleven.areamarker.com/711map/info/", store_id, "?shopid=", store_id) as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "seven-eleven"
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1
