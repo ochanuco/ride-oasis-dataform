@@ -13,6 +13,18 @@ select
   safe_cast(json_value(payload_json, "$.lat_en") as float64) as lat,
   safe_cast(json_value(payload_json, "$.lon_en") as float64) as lng,
   cast(null as string) as detail_url,
+  case json_value(payload_json, "$.col_7") when "1" then true when "0" then false end as open_24h,
+  if(
+    json_value(payload_json, "$.col_8") != "" and json_value(payload_json, "$.col_9") != "",
+    [struct("daily" as day, json_value(payload_json, "$.col_8") as open, json_value(payload_json, "$.col_9") as close)],
+    null
+  ) as hours,
+  nullif(regexp_replace(regexp_replace(json_value(payload_json, "$.col_35"), r"(?i)<br\s*/?>", "\n"), r"<[^>]*>", ""), "") as hours_note,
+  nullif(json_value(payload_json, "$.col_31"), "") as closure_note,
+  case json_value(payload_json, "$.col_53") when "1" then true when "0" then false end as parking,
+  case json_value(payload_json, "$.col_58") when "1" then true when "0" then false end as accessible_toilet,
+  case json_value(payload_json, "$.col_10") when "1" then true when "0" then false end as atm,
+  case json_value(payload_json, "$.col_57") when "1" then true when "0" then false end as eat_in,
   run_id,
   fetched_at
 from ${ref("stores_raw", "store_snapshots")}

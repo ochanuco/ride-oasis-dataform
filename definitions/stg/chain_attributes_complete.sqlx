@@ -1,0 +1,23 @@
+config {
+  type: "assertion",
+  name: "chain_attributes_complete",
+  description: "stores_all に現れるチェーンごとに、chain_attributes にすべての属性が 1 行ずつある"
+}
+
+with chains as (
+  select distinct chain from ${ref("stores_all")}
+),
+
+-- chain_attributes から属性を拾うと、全チェーンで抜けた属性を見逃すので、属性の一覧はここに書く
+attributes as (
+  select attribute
+  from unnest(["open_24h", "hours", "hours_note", "closure_note", "parking", "accessible_toilet", "atm", "eat_in"]) as attribute
+)
+
+select c.chain, a.attribute, count(ca.chain) as n
+from chains as c
+cross join attributes as a
+left join ${ref("chain_attributes")} as ca
+  on ca.chain = c.chain and ca.attribute = a.attribute
+group by c.chain, a.attribute
+having n != 1

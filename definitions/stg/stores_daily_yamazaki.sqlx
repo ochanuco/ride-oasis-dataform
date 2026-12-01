@@ -5,6 +5,37 @@ config {
   description: "Daily Yamazaki の店舗を型付けしたもの。(run_id, store_id) ごとに 1 行"
 }
 
+with snapshots as (
+  select *
+  from ${ref("stores_raw", "store_snapshots")}
+  where chain = "daily-yamazaki"
+  qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1
+),
+
+-- b_* は "07:00-19:00" の形で、時の 0 埋めがないものや "/" で 2 つの時間帯をつないだものも混ざる
+parsed as (
+  select
+    s.*,
+    (
+      select array_agg(struct(
+        d.day as day,
+        regexp_replace(split(seg, "-")[offset(0)], r"^(\d):", "0\\1:") as open,
+        regexp_replace(split(seg, "-")[offset(1)], r"^(\d):", "0\\1:") as close
+      ) order by o, so)
+      from unnest([
+        struct("mon" as day, json_value(s.payload_json, "$.b_mon") as v),
+        struct("tue", json_value(s.payload_json, "$.b_tue")),
+        struct("wed", json_value(s.payload_json, "$.b_wed")),
+        struct("thu", json_value(s.payload_json, "$.b_thu")),
+        struct("fri", json_value(s.payload_json, "$.b_fri")),
+        struct("sat", json_value(s.payload_json, "$.b_sat")),
+        struct("sun", json_value(s.payload_json, "$.b_sun"))
+      ]) as d with offset o, unnest(split(d.v, "/")) as seg with offset so
+      where regexp_contains(seg, r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$")
+    ) as hours
+  from snapshots as s
+)
+
 -- 取得元に店舗ごとの詳細ページがないので detail_url は null
 select
   store_id,
@@ -13,8 +44,18 @@ select
   safe_cast(json_value(payload_json, "$.lat_en") as float64) as lat,
   safe_cast(json_value(payload_json, "$.lon_en") as float64) as lng,
   cast(null as string) as detail_url,
+  -- 取得元は 24 時間営業を 00:00-23:59 で表す
+  (select logical_and(h.open = "00:00" and h.close = "23:59") from unnest(hours) as h) as open_24h,
+  hours,
+  nullif(array_to_string([
+    nullif(json_value(payload_json, "$.col_16"), ""),
+    nullif(json_value(payload_json, "$.col_17"), "")
+  ], "\n"), "") as hours_note,
+  nullif(json_value(payload_json, "$.col_18"), "") as closure_note,
+  cast(null as bool) as parking,
+  cast(null as bool) as accessible_toilet,
+  cast(null as bool) as atm,
+  cast(null as bool) as eat_in,
   run_id,
   fetched_at
-from ${ref("stores_raw", "store_snapshots")}
-where chain = "daily-yamazaki"
-qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1
+from parsed

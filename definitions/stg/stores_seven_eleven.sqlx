@@ -13,6 +13,34 @@ select
   safe_cast(json_value(payload_json, "$.lat_en") as float64) as lat,
   safe_cast(json_value(payload_json, "$.lon_en") as float64) as lng,
   concat("https://seven-eleven.areamarker.com/711map/info/", store_id, "?shopid=", store_id) as detail_url,
+  case json_value(payload_json, "$.col_16") when "1" then true when "0" then false end as open_24h,
+  if(
+    json_value(payload_json, "$.col_16") = "1",
+    null,
+    (
+      select array_agg(struct(d.day as day, d.open as open, d.close as close) order by o)
+      from unnest([
+        struct("mon" as day, json_value(payload_json, "$.col_79") as open, json_value(payload_json, "$.col_80") as close),
+        struct("tue", json_value(payload_json, "$.col_82"), json_value(payload_json, "$.col_83")),
+        struct("wed", json_value(payload_json, "$.col_85"), json_value(payload_json, "$.col_86")),
+        struct("thu", json_value(payload_json, "$.col_88"), json_value(payload_json, "$.col_89")),
+        struct("fri", json_value(payload_json, "$.col_91"), json_value(payload_json, "$.col_92")),
+        struct("sat", json_value(payload_json, "$.col_94"), json_value(payload_json, "$.col_95")),
+        struct("sun", json_value(payload_json, "$.col_97"), json_value(payload_json, "$.col_98")),
+        struct("holiday", json_value(payload_json, "$.col_100"), json_value(payload_json, "$.col_101"))
+      ]) as d with offset o
+      where d.open != "" and d.close != ""
+    )
+  ) as hours,
+  nullif(array_to_string([
+    nullif(json_value(payload_json, "$.col_102"), ""),
+    nullif(json_value(payload_json, "$.col_103"), "")
+  ], "\n"), "") as hours_note,
+  cast(null as string) as closure_note,
+  cast(null as bool) as parking,
+  cast(null as bool) as accessible_toilet,
+  case json_value(payload_json, "$.col_17") when "1" then true when "0" then false end as atm,
+  cast(null as bool) as eat_in,
   run_id,
   fetched_at
 from ${ref("stores_raw", "store_snapshots")}

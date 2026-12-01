@@ -13,6 +13,28 @@ select
   safe_cast(json_value(payload_json, "$.lat") as float64) as lat,
   safe_cast(json_value(payload_json, "$.lng") as float64) as lng,
   concat("https://maps.nakau.co.jp", json_value(payload_json, "$.link")) as detail_url,
+  if(
+    json_value(payload_json, "$.business_hour1") = "",
+    null,
+    strpos(json_value(payload_json, "$.business_hour1"), "24時間") > 0
+  ) as open_24h,
+  cast(null as array<struct<day string, open string, close string>>) as hours,
+  nullif(array_to_string([
+    nullif(json_value(payload_json, "$.business_hour1"), ""),
+    nullif(json_value(payload_json, "$.business_hour1_biko"), ""),
+    nullif(json_value(payload_json, "$.business_hour2"), ""),
+    nullif(json_value(payload_json, "$.business_hour2_biko"), ""),
+    nullif(json_value(payload_json, "$.business_hour3"), "")
+  ], "\n"), "") as hours_note,
+  nullif(json_value(payload_json, "$.business_hour_emergency"), "") as closure_note,
+  if(
+    json_type(json_query(payload_json, "$.options")) = "array",
+    "駐車場あり" in unnest(json_value_array(payload_json, "$.options")),
+    null
+  ) as parking,
+  cast(null as bool) as accessible_toilet,
+  cast(null as bool) as atm,
+  cast(null as bool) as eat_in,
   run_id,
   fetched_at
 from ${ref("stores_raw", "store_snapshots")}
