@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "supply_points_stg",
+  name: "stores_lawson",
+  description: "ローソンの店舗を型付けしたもの。(run_id, store_id) ごとに 1 行"
+}
+
+-- 取得元の API に店舗ごとの詳細 URL がなく、旧クローラの URL も別サイトの一覧から取ったもので store_id から組めないので detail_url は null
+select
+  store_id,
+  json_value(payload_json, "$.name") as name,
+  json_value(payload_json, "$.addr_1") as address,
+  safe_cast(json_value(payload_json, "$.lat_en") as float64) as lat,
+  safe_cast(json_value(payload_json, "$.lon_en") as float64) as lng,
+  cast(null as string) as detail_url,
+  run_id,
+  fetched_at
+from ${ref("stores_raw", "store_snapshots")}
+where chain = "lawson"
+qualify row_number() over (partition by run_id, store_id order by fetched_at desc) = 1

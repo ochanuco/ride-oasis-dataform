@@ -6,3 +6,5 @@ config {
 }
 
 select "daily-yamazaki" as chain, * from ${ref("stores_daily_yamazaki")}
+union all select "lawson" as chain, * from ${ref("stores_lawson")}
+union all select "seven-eleven" as chain, * from ${ref("stores_seven_eleven")}
