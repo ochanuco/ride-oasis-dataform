@@ -19,6 +19,14 @@ with observations as (
     s.detail_url,
     s.lat,
     s.lng,
+    s.open_24h,
+    s.hours,
+    s.hours_note,
+    s.closure_note,
+    s.parking,
+    s.accessible_toilet,
+    s.atm,
+    s.eat_in,
     c.started_at
   from ${ref("stores_all")} as s
   join ${ref("complete_runs")} as c
@@ -32,7 +40,8 @@ seen as (
 ),
 
 latest as (
-  select chain, store_id, name, address, detail_url, lat, lng
+  select chain, store_id, name, address, detail_url, lat, lng,
+    open_24h, hours, hours_note, closure_note, parking, accessible_toilet, atm, eat_in
   from observations
   qualify row_number() over (partition by chain, store_id order by started_at desc) = 1
 ),
@@ -56,6 +65,15 @@ merged as (
     l.detail_url,
     l.lat,
     l.lng,
+    l.open_24h,
+    -- テーブルは NULL の配列を持てないので、stg で null の hours はここで空の配列になる
+    l.hours,
+    l.hours_note,
+    l.closure_note,
+    l.parking,
+    l.accessible_toilet,
+    l.atm,
+    l.eat_in,
     if(c.closed_detected_at is null, "open", "closed") as status,
     s.first_seen_at,
     s.last_seen_at,

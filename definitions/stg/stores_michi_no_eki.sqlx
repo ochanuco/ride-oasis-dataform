@@ -13,6 +13,14 @@ select
   safe_cast(json_value(payload_json, "$.lat") as float64) as lat,
   safe_cast(json_value(payload_json, "$.lng") as float64) as lng,
   concat("https://www.michi-no-eki.jp/stations/views/", store_id) as detail_url,
+  cast(null as bool) as open_24h,
+  cast(null as array<struct<day string, open string, close string>>) as hours,
+  cast(null as string) as hours_note,
+  cast(null as string) as closure_note,
+  cast(null as bool) as parking,
+  cast(null as bool) as accessible_toilet,
+  cast(null as bool) as atm,
+  cast(null as bool) as eat_in,
   run_id,
   fetched_at
 from ${ref("stores_raw", "store_snapshots")}

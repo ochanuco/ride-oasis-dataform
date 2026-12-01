@@ -13,6 +13,20 @@ select
   safe_cast(json_value(payload_json, "$.latitude") as float64) as lat,
   safe_cast(json_value(payload_json, "$.longitude") as float64) as lng,
   concat("https://store.family.co.jp/points/", store_id) as detail_url,
+  case
+    when json_value(payload_json, "$.extra_fields.I1") = "24時間" then true
+    when regexp_contains(json_value(payload_json, "$.extra_fields.I1"), r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$") then false
+  end as open_24h,
+  cast(null as array<struct<day string, open string, close string>>) as hours,
+  nullif(array_to_string([
+    if(json_value(payload_json, "$.extra_fields.I1") = "24時間", null, nullif(json_value(payload_json, "$.extra_fields.I1"), "")),
+    nullif(json_value(payload_json, "$.extra_fields.I3"), "")
+  ], "\n"), "") as hours_note,
+  cast(null as string) as closure_note,
+  cast(null as bool) as parking,
+  cast(null as bool) as accessible_toilet,
+  cast(null as bool) as atm,
+  cast(null as bool) as eat_in,
   run_id,
   fetched_at
 from ${ref("stores_raw", "store_snapshots")}

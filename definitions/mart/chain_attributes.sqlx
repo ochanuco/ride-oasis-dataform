@@ -1,0 +1,28 @@
+config {
+  type: "table",
+  schema: "supply_points_mart",
+  name: "chain_attributes",
+  description: "チェーンごとに、取得元が店舗の属性を持っているかを表す。provided が false の属性は、supply_points で常に null（hours は空の配列）になる",
+  assertions: {
+    uniqueKey: ["chain", "attribute"],
+    nonNull: ["chain", "attribute", "provided"]
+  }
+}
+
+select chain, attribute, provided
+-- UNPIVOT は UNNEST に直接かけられないので、副問い合わせで包む
+from (select * from unnest([
+  struct(
+    "seven-eleven" as chain,
+    true as open_24h, true as hours, true as hours_note, false as closure_note,
+    false as parking, false as accessible_toilet, true as atm, false as eat_in
+  ),
+  struct("lawson", true, true, true, true, true, true, true, true),
+  struct("daily-yamazaki", true, true, true, true, false, false, false, false),
+  struct("familymart", true, false, true, false, false, false, false, false),
+  struct("ministop", false, true, false, false, false, false, false, false),
+  struct("sukiya", true, false, true, true, true, false, false, false),
+  struct("nakau", true, false, true, true, true, false, false, false),
+  struct("michi-no-eki", false, false, false, false, false, false, false, false)
+]))
+unpivot (provided for attribute in (open_24h, hours, hours_note, closure_note, parking, accessible_toilet, atm, eat_in))
